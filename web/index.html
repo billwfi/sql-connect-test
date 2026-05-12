@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SQL Server Connection Test</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f0f4f8;
+      color: #1e293b;
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+    .container { max-width: 860px; margin: 0 auto; }
+    h1 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+    .subtitle { font-size: 13px; color: #64748b; margin-bottom: 28px; }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      padding: 24px 28px;
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-size: 13px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: .05em; color: #64748b; margin-bottom: 16px;
+    }
+
+    .status-row {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 6px;
+    }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 13px; border-radius: 20px;
+      font-size: 13px; font-weight: 600;
+    }
+    .badge-ok  { background: #dcfce7; color: #166534; }
+    .badge-err { background: #fee2e2; color: #991b1b; }
+    .badge-wait{ background: #e0f2fe; color: #075985; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .dot-ok   { background: #22c55e; }
+    .dot-err  { background: #ef4444; }
+    .dot-wait { background: #38bdf8; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .meta-item label {
+      display: block; font-size: 11px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .04em;
+      color: #94a3b8; margin-bottom: 3px;
+    }
+    .meta-item span {
+      font-size: 13px; color: #1e293b; word-break: break-all;
+    }
+    .version-box {
+      margin-top: 16px; padding: 12px 14px;
+      background: #f8fafc; border-radius: 8px;
+      font-size: 11px; color: #475569; line-height: 1.6;
+      font-family: 'Courier New', monospace;
+      white-space: pre-wrap; word-break: break-all;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead tr { border-bottom: 2px solid #e2e8f0; }
+    th { padding: 8px 12px; text-align: left; font-size: 11px; font-weight: 600;
+         text-transform: uppercase; letter-spacing: .04em; color: #94a3b8; }
+    tbody tr { border-bottom: 1px solid #f1f5f9; }
+    tbody tr:last-child { border-bottom: none; }
+    td { padding: 9px 12px; color: #334155; }
+    td:first-child { font-weight: 500; }
+    .type-view  { color: #7c3aed; font-size: 11px; font-weight: 600; }
+    .type-table { color: #0369a1; font-size: 11px; font-weight: 600; }
+
+    .error-box {
+      background: #fef2f2; border: 1px solid #fecaca;
+      border-radius: 8px; padding: 14px 16px;
+      font-size: 13px; color: #b91c1c;
+      font-family: 'Courier New', monospace;
+      white-space: pre-wrap; word-break: break-all;
+      margin-top: 12px;
+    }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 9px 18px; border-radius: 8px; border: none;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: opacity .15s;
+    }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
+    .btn-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+    .ts { font-size: 12px; color: #94a3b8; }
+
+    .empty { color: #94a3b8; font-size: 13px; font-style: italic; padding: 12px 0; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>SQL Server Connection Test</h1>
+  <p class="subtitle">Target: <strong>64.27.39.224:1433</strong> &nbsp;·&nbsp; Database: <strong id="db-name-sub">—</strong></p>
+
+  <!-- Status card -->
+  <div class="card">
+    <div class="card-title">Connection Status</div>
+    <div class="status-row">
+      <span class="badge badge-wait" id="badge">
+        <span class="dot dot-wait" id="dot"></span>
+        <span id="badge-text">Testing…</span>
+      </span>
+    </div>
+    <div id="error-section" style="display:none;">
+      <div class="error-box" id="error-msg"></div>
+    </div>
+    <div class="meta-grid" id="meta-grid" style="display:none;">
+      <div class="meta-item"><label>Server Name</label><span id="m-server">—</span></div>
+      <div class="meta-item"><label>Database</label><span id="m-db">—</span></div>
+      <div class="meta-item"><label>Connected As</label><span id="m-user">—</span></div>
+      <div class="meta-item"><label>Server Time</label><span id="m-time">—</span></div>
+    </div>
+    <div class="version-box" id="version-box" style="display:none;"></div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="retry-btn" onclick="runTest()" disabled>Re-Test Connection</button>
+      <span class="ts" id="last-tested"></span>
+    </div>
+  </div>
+
+  <!-- Tables card -->
+  <div class="card" id="tables-card" style="display:none;">
+    <div class="card-title">Tables &amp; Views (<span id="table-count">0</span>)</div>
+    <div id="tables-container"></div>
+  </div>
+</div>
+
+<script>
+  async function runTest() {
+    const btn = document.getElementById('retry-btn');
+    btn.disabled = true;
+
+    setBadge('wait', 'Testing…');
+    document.getElementById('error-section').style.display = 'none';
+    document.getElementById('meta-grid').style.display     = 'none';
+    document.getElementById('version-box').style.display   = 'none';
+    document.getElementById('tables-card').style.display   = 'none';
+
+    try {
+      const res  = await fetch('/.netlify/functions/db-test');
+      const data = await res.json();
+
+      if (data.success) {
+        setBadge('ok', 'Connected');
+
+        const c = data.connection;
+        document.getElementById('db-name-sub').textContent = c.databaseName || '—';
+        document.getElementById('m-server').textContent    = c.serverName   || '—';
+        document.getElementById('m-db').textContent        = c.databaseName || '—';
+        document.getElementById('m-user').textContent      = c.connectedAs  || '—';
+        document.getElementById('m-time').textContent      = c.serverTime ? new Date(c.serverTime).toLocaleString() : '—';
+        document.getElementById('version-box').textContent = c.sqlVersion   || '';
+        document.getElementById('meta-grid').style.display   = '';
+        document.getElementById('version-box').style.display = '';
+
+        renderTables(data.tables || []);
+      } else {
+        setBadge('err', 'Failed');
+        document.getElementById('error-msg').textContent = data.error || 'Unknown error';
+        document.getElementById('error-section').style.display = '';
+      }
+    } catch (err) {
+      setBadge('err', 'Failed');
+      document.getElementById('error-msg').textContent = err.message;
+      document.getElementById('error-section').style.display = '';
+    }
+
+    document.getElementById('last-tested').textContent = 'Last tested: ' + new Date().toLocaleTimeString();
+    btn.disabled = false;
+  }
+
+  function setBadge(state, text) {
+    const badge = document.getElementById('badge');
+    const dot   = document.getElementById('dot');
+    badge.className = 'badge badge-' + (state === 'ok' ? 'ok' : state === 'err' ? 'err' : 'wait');
+    dot.className   = 'dot dot-'    + (state === 'ok' ? 'ok' : state === 'err' ? 'err' : 'wait');
+    document.getElementById('badge-text').textContent = text;
+  }
+
+  function renderTables(tables) {
+    const card = document.getElementById('tables-card');
+    const container = document.getElementById('tables-container');
+    document.getElementById('table-count').textContent = tables.length;
+    if (!tables.length) {
+      container.innerHTML = '<div class="empty">No tables or views found in this database.</div>';
+    } else {
+      container.innerHTML = `<table>
+        <thead><tr><th>Schema</th><th>Name</th><th>Type</th></tr></thead>
+        <tbody>${tables.map(t => `<tr>
+          <td style="color:#64748b;">${t.TABLE_SCHEMA}</td>
+          <td>${t.TABLE_NAME}</td>
+          <td><span class="${t.TABLE_TYPE === 'VIEW' ? 'type-view' : 'type-table'}">${t.TABLE_TYPE}</span></td>
+        </tr>`).join('')}</tbody>
+      </table>`;
+    }
+    card.style.display = '';
+  }
+
+  runTest();
+</script>
+</body>
+</html>
